@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistente Getnet</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Segoe UI", Arial, sans-serif; background: #f2f4f7; height: 100vh; display: flex; justify-content: center; align-items: center; }
+  .app { width: 100%; max-width: 760px; height: 92vh; background: #fff; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.12); display: flex; flex-direction: column; overflow: hidden; }
+  header { background: #e4002b; color: #fff; padding: 18px 22px; }
+  header h1 { font-size: 18px; }
+  header p { font-size: 13px; opacity: .85; margin-top: 2px; }
+  .user { padding: 10px 22px; background: #fafafa; border-bottom: 1px solid #eee; font-size: 13px; color: #555; display: flex; gap: 8px; align-items: center; }
+  .user input { border: 1px solid #ddd; border-radius: 6px; padding: 4px 8px; font-size: 13px; }
+  #messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 80%; padding: 12px 14px; border-radius: 14px; line-height: 1.45; font-size: 14.5px; white-space: pre-wrap; }
+  .bot { background: #f1f3f6; align-self: flex-start; border-bottom-left-radius: 4px; }
+  .me { background: #e4002b; color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+  .meta { margin-top: 8px; font-size: 12px; color: #666; }
+  .badge { display: inline-block; background: #e4e7ec; border-radius: 10px; padding: 2px 8px; margin-right: 6px; font-size: 11px; }
+  .handoff { background: #fff4e5; border: 1px solid #ffd8a8; color: #8a5300; padding: 8px 10px; border-radius: 8px; margin-top: 8px; font-size: 13px; }
+  .meta a { color: #0b5cad; text-decoration: none; display: block; margin-top: 2px; word-break: break-all; }
+  .suggestions { padding: 0 20px 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .suggestions button { background: #fff; border: 1px solid #ddd; border-radius: 16px; padding: 6px 12px; font-size: 12.5px; cursor: pointer; }
+  .suggestions button:hover { border-color: #e4002b; color: #e4002b; }
+  form { display: flex; gap: 10px; padding: 14px 20px; border-top: 1px solid #eee; }
+  form input { flex: 1; border: 1px solid #ddd; border-radius: 22px; padding: 12px 16px; font-size: 14.5px; outline: none; }
+  form input:focus { border-color: #e4002b; }
+  form button { background: #e4002b; color: #fff; border: none; border-radius: 22px; padding: 0 22px; font-size: 14.5px; cursor: pointer; }
+  form button:disabled { opacity: .5; cursor: not-allowed; }
+  .typing { color: #888; font-style: italic; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Assistente Getnet</h1>
+    <p>Dúvidas sobre produtos, suporte à maquininha e suas vendas</p>
+  </header>
+  <div class="user">Cliente: <input id="userId" value="cliente1988"></div>
+  <div id="messages">
+    <div class="msg bot">Olá! Sou o assistente virtual da Getnet. Como posso ajudar?</div>
+  </div>
+  <div class="suggestions" id="suggestions"></div>
+  <form id="form">
+    <input id="input" placeholder="Digite sua mensagem..." autocomplete="off" required>
+    <button id="send" type="submit">Enviar</button>
+  </form>
+</div>
+
+<script>
+const messages = document.getElementById("messages");
+const form = document.getElementById("form");
+const input = document.getElementById("input");
+const send = document.getElementById("send");
+
+const samples = [
+  "Qual a diferença entre Get Clássica e Get Smart?",
+  "Quando cai o dinheiro das vendas de ontem?",
+  "Minha maquininha não conecta na internet",
+  "Qual a cotação do euro hoje?",
+  "Quero falar com um atendente humano"
+];
+const sug = document.getElementById("suggestions");
+samples.forEach(t => {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = t;
+  b.onclick = () => { input.value = t; form.requestSubmit(); };
+  sug.appendChild(b);
+});
+
+function addMsg(text, cls) {
+  const d = document.createElement("div");
+  d.className = "msg " + cls;
+  d.textContent = text;
+  messages.appendChild(d);
+  messages.scrollTop = messages.scrollHeight;
+  return d;
+}
+
+const routeNames = {
+  knowledge: "Conhecimento", support: "Suporte",
+  web_search: "Pesquisa web", out_of_scope: "Fora do escopo",
+  human_escalation: "Atendimento humano"
+};
+
+function addMeta(el, data) {
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  const badge = document.createElement("span");
+  badge.className = "badge";
+  badge.textContent = routeNames[data.route] || data.route;
+  meta.appendChild(badge);
+  if (data.latency_ms) {
+    const l = document.createElement("span");
+    l.className = "badge";
+    l.textContent = (data.latency_ms / 1000).toFixed(1) + " s";
+    meta.appendChild(l);
+  }
+  (data.sources || []).forEach(s => {
+    const url = typeof s === "string" ? s : (s.url || "");
+    if (!url) return;
+    const a = document.createElement("a");
+    a.href = url; a.target = "_blank"; a.rel = "noopener";
+    a.textContent = url;
+    meta.appendChild(a);
+  });
+  if (data.handoff && data.ticket_protocol) {
+    const h = document.createElement("div");
+    h.className = "handoff";
+    h.textContent = "Encaminhado para atendimento humano. Protocolo: " + data.ticket_protocol;
+    meta.appendChild(h);
+  }
+  el.appendChild(meta);
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text) return;
+  addMsg(text, "me");
+  input.value = "";
+  send.disabled = true;
+  const typing = addMsg("Digitando...", "bot typing");
+  try {
+    const res = await fetch("/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text, user_id: document.getElementById("userId").value })
+    });
+    const data = await res.json();
+    typing.className = "msg bot";
+    typing.textContent = data.response || "Não foi possível obter resposta.";
+    addMeta(typing, data);
+  } catch (err) {
+    typing.className = "msg bot";
+    typing.textContent = "Erro de conexão com a API.";
+  }
+  send.disabled = false;
+  input.focus();
+  messages.scrollTop = messages.scrollHeight;
+});
+</script>
+</body>
+</html>

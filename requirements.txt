@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+httpx
+ollama
+chromadb
+beautifulsoup4
+trafilatura
+ddgs
+pytest
+pytest-asyncio
