@@ -26,13 +26,23 @@ def _answer_web(message: str) -> dict:
             "sources": [],
         }
 
-    context = "\n".join(
-        f"- {r['title']}: {r['snippet']} ({r['url']})" for r in results
-    )
+    blocks = []
+    for i, r in enumerate(results, start=1):
+        text = r.get("content") or r.get("snippet") or ""
+        blocks.append(f"[{i}] {r['title']}\nURL: {r['url']}\nTrecho: {text}")
+    context = "\n\n".join(blocks)
+
+    today = time.strftime("%d/%m/%Y")
     prompt = (
-        "Responda à pergunta usando somente os resultados de busca abaixo. "
-        "Se não houver a informação, diga que não encontrou. "
-        "Seja direto e responda no mesmo idioma da pergunta.\n\n"
+        f"Data de hoje: {today}.\n"
+        "Responda à pergunta usando somente os resultados abaixo.\n"
+        "Regras:\n"
+        "1. Se houver um valor (cotação, temperatura, previsão), informe-o exatamente como aparece, "
+        "com unidade/moeda e o nome do site de onde veio.\n"
+        "2. Se os resultados não trouxerem o dado pedido, diga claramente que não conseguiu confirmar "
+        "e NÃO invente números.\n"
+        "3. Se houver datas nos textos, mencione-as para indicar a atualidade da informação.\n"
+        "4. Seja direto, curto e responda no mesmo idioma da pergunta.\n\n"
         f"Pergunta: {message}\n\nResultados:\n{context}"
     )
     response = chat(
@@ -40,7 +50,7 @@ def _answer_web(message: str) -> dict:
         user=prompt,
         temperature=0.1,
     )
-    return {"response": response, "sources": [r["url"] for r in results[:3]]}
+    return {"response": response, "sources": [r["url"] for r in results[:3] if r["url"]]}
 
 
 def handle_message(message: str, user_id: str) -> dict:
