@@ -27,8 +27,12 @@ def _answer_web(message: str) -> dict:
         }
 
     blocks = []
-    for i, r in enumerate(results, start=1):
-        text = r.get("content") or r.get("snippet") or ""
+    for i, r in enumerate(results[:3], start=1):
+        text = (r.get("content") or r.get("snippet") or "").strip()
+        snippet = (r.get("snippet") or "").strip()
+        if snippet and snippet not in text:
+            text = f"{snippet}\n{text}"
+        text = text[:1500]
         blocks.append(f"[{i}] {r['title']}\nURL: {r['url']}\nTrecho: {text}")
     context = "\n\n".join(blocks)
 
@@ -45,13 +49,17 @@ def _answer_web(message: str) -> dict:
         "4. Seja direto, curto e responda no mesmo idioma da pergunta.\n\n"
         f"Pergunta: {message}\n\nResultados:\n{context}"
     )
+    
     response = chat(
         system="Você responde com base em resultados de busca, sem inventar dados.",
         user=prompt,
         temperature=0.1,
     )
-    return {"response": response, "sources": [r["url"] for r in results[:3] if r["url"]]}
 
+    if not response or not response.strip():
+        response = "Encontrei fontes, mas não consegui extrair a informação. Consulte os links abaixo."
+
+    return {"response": response, "sources": [r["url"] for r in results[:3] if r["url"]]}
 
 def handle_message(message: str, user_id: str) -> dict:
     start = time.perf_counter()
