@@ -2,6 +2,8 @@
 
 Sistema multiagente de atendimento ao cliente Getnet, executado 100% localmente com Ollama, sem APIs pagas nem chaves externas.
 
+Vídeo de conclusão do desafio: https://youtu.be/jf8JL0Ljj4c
+
 ## Arquitetura
 
 Fluxo de uma mensagem enviada a `POST /chat`:
